@@ -1,0 +1,68 @@
+{
+  "id": "goal_alignment_template",
+  "name": "Agent & User Goal Alignment",
+  "theme": "dark",
+  "groups": [
+    { "id": "align", "label": "1. Shared Goal & Design Alignment", "accent": "#2563EB" },
+    { "id": "exec", "label": "2. Execution & Verification", "accent": "#059669" }
+  ],
+  "nodes": [
+    {
+      "id": "goal",
+      "kind": "terminal",
+      "label": "Target Outcome",
+      "subtitle": "Success criteria & constraints",
+      "group": "align",
+      "status": "done"
+    },
+    {
+      "id": "arch",
+      "kind": "system",
+      "label": "System Architecture",
+      "subtitle": "Modules, contracts & data flow",
+      "group": "align",
+      "status": "active"
+    },
+    {
+      "id": "review",
+      "kind": "decision",
+      "label": "User Sign-Off",
+      "subtitle": "Edit diagram on localhost",
+      "group": "align",
+      "status": "decision"
+    },
+    {
+      "id": "impl",
+      "kind": "service",
+      "label": "Implementation",
+      "subtitle": "Code changes & scripts",
+      "group": "exec",
+      "status": "planned"
+    },
+    {
+      "id": "verify",
+      "kind": "process",
+      "label": "Automated Tests",
+      "subtitle": "Typecheck & unit tests",
+      "group": "exec",
+      "status": "planned"
+    },
+    {
+      "id": "deliver",
+      "kind": "database",
+      "label": "Saved Artifacts",
+      "subtitle": "Code, SVG & Mermaid exports",
+      "group": "exec",
+      "status": "planned"
+    }
+  ],
+  "edges": [
+    { "from": "goal", "to": "arch", "label": "Requirements" },
+    { "from": "arch", "to": "review", "label": "Proposed Plan", "animated": true },
+    { "from": "review", "to": "arch", "label": "Revise Scope", "feedback": true, "color": "#DC2626" },
+    { "from": "review", "to": "impl", "label": "Approved Plan", "color": "#059669", "animated": true },
+    { "from": "impl", "to": "verify", "label": "Build Output" },
+    { "from": "verify", "to": "deliver", "label": "All Green" },
+    { "from": "verify", "to": "impl", "label": "Fix Failures", "feedback": true, "color": "#D97706" }
+  ]
+}
