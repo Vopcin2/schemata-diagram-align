@@ -20,6 +20,7 @@ Use this skill to align goals, architecture, and task dependencies visually with
 3. **Always read via `summary`**: Use `schemata_ctl.mjs summary` (`~150–300` tokens in plain text or Mermaid) to inspect active diagrams or capture user edits. Never open or read the full `.schemata.json` layout file into context.
 4. **No browser subagents or screenshots**: Never launch a `browser` subagent or take screenshots just to inspect or align on a diagram. The `localhost` window is for the human to view and edit directly; the agent aligns strictly through `apply` and `summary`.
 5. **Isolate concurrent projects by port**: Use one unique `--project <slug>`, `--port <n>` (or auto-port), and `--doc <path.json>` per concurrent project. Stop instances cleanly with `stop` or `stop-all`.
+6. **File-only headless mode by default**: When no human browser window is open, skip `start` and call `apply --doc <path.json> --spec ...` and `summary --doc <path.json>` directly on disk (zero server process, zero Windows teardown risk). When a live browser window IS needed on Windows, pass `--foreground` to `start` and run the command as a background daemon (`IsDaemon: true`).
 
 ## Scripts and References
 
@@ -32,18 +33,27 @@ Set `$CTL` to `C:\Users\conno\.gemini\config\skills\schemata-diagram-align\scrip
 
 ## Quick Commands
 
-### 1. Start Isolated Project Instances (Single or Multi-Port)
+### 1. Headless File-Only Mode (Default for Agent-Only Alignment)
 
-Each project binds to its own `.json` file (`--doc`) and port (`/api/doc` live-syncs updates to the browser automatically):
+Compile, export, and read summaries directly from `--doc <path.json>` without starting an HTTP server:
 
 ```powershell
-node $CTL start --project "proj-a" --port 8081 --doc "C:\path\to\proj-a\goals.json" --open
-node $CTL start --project "proj-b" --port 8082 --doc "C:\path\to\proj-b\goals.json" --open
+node $CTL apply --doc "C:\path\to\proj-a\goals.json" --spec "C:\path\to\proj-a\schemata.spec.json" --svg "C:\path\to\proj-a\goals.svg" --mmd "C:\path\to\proj-a\goals.mmd"
+node $CTL summary --doc "C:\path\to\proj-a\goals.json"
+```
+
+### 2. Start Live Multi-Port Instances (For Human Browser Review & Editing)
+
+Each project binds to its own `.json` file (`--doc`) and port (`/api/doc` live-syncs updates to the browser automatically). On Windows agent shells, pass `--foreground` and launch with `IsDaemon: true` so tool-session Job Objects do not terminate the server:
+
+```powershell
+node $CTL start --project "proj-a" --port 8081 --doc "C:\path\to\proj-a\goals.json" --open --foreground
+node $CTL start --project "proj-b" --port 8082 --doc "C:\path\to\proj-b\goals.json" --open --foreground
 ```
 
 Omit `--port` to auto-assign the next free port (`8080`–`8250`). Omit `--open` to start silently without opening a browser window.
 
-### 2. Compile and Live-Update from a Compact Graph Spec (`apply`)
+### 3. Compile and Live-Update from a Compact Graph Spec (`apply`)
 
 Write only logical `nodes`, optional `groups`, and `edges` (no `x`/`y`, no ports). Local auto-layout calculates grid positions, wide label gaps, ports, and orthogonal routes at zero token cost, writes `--doc` (plus optional `.svg`/`.mmd`), and auto-refreshes the open browser window:
 
@@ -61,16 +71,17 @@ Or pass an inline compact spec directly (`--spec-json`):
 node $CTL apply --project "proj-a" --spec-json '{"name":"Auth Goal","nodes":[{"id":"a","kind":"io","label":"Spec"},{"id":"b","kind":"service","label":"API"}],"edges":[{"from":"a","to":"b","label":"Contract"}]}'
 ```
 
-### 3. Read Compact Alignment Overview (`summary`)
+### 4. Read Compact Alignment Overview (`summary`)
 
 Read back the current state (including any human edits saved from the localhost window) in ~150–300 tokens:
 
 ```powershell
 node $CTL summary --project "proj-a"
+node $CTL summary --doc "C:\path\to\proj-a\goals.json"
 node $CTL summary --project "proj-a" --format mermaid
 ```
 
-### 4. Inspect, Open, Export, and Terminate Instances
+### 5. Inspect, Open, Export, and Terminate Instances
 
 ```powershell
 node $CTL list

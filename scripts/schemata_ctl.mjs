@@ -3,7 +3,7 @@
  * Schemata Token-Minimal Multi-Port Controller
  *
  * Commands:
- *   start     --project <slug> [--port <n>] [--doc <path.json>] [--spec <spec.json>] [--open]
+ *   start     --project <slug> [--port <n>] [--doc <path.json>] [--spec <spec.json>] [--open] [--foreground]
  *   apply     (--project <slug> | --port <n> | --doc <path.json>) (--spec <file> | --spec-json <json>) [--svg <out.svg>] [--mmd <out.mmd>]
  *   summary   (--project <slug> | --port <n> | --doc <path.json>) [--format text|mermaid]
  *   list
@@ -335,14 +335,17 @@ async function cmdStart(flags) {
     SCHEMATA_FILE: boundDoc,
   };
 
+  const foreground = Boolean(flags.foreground);
   const child = spawn(process.execPath, [SERVER_SCRIPT], {
     cwd: SCHEMATA_APP_DIR,
     env,
-    detached: true,
-    stdio: 'ignore',
+    detached: !foreground,
+    stdio: foreground ? 'inherit' : 'ignore',
     windowsHide: true,
   });
-  child.unref();
+  if (!foreground) {
+    child.unref();
+  }
 
   const health = await waitForReady(port);
   const url = `http://localhost:${port}`;
@@ -364,6 +367,19 @@ async function cmdStart(flags) {
   writeRegistry({ instances: nextList });
 
   const opened = shouldOpen ? openBrowserWindow(url) : false;
+  if (foreground) {
+    console.log(JSON.stringify({ ok: true, reused: false, foreground: true, opened, instance: record }, null, 2));
+    await new Promise((resolve) => {
+      const cleanup = () => {
+        killPidSafely(child.pid);
+      };
+      process.once('SIGINT', cleanup);
+      process.once('SIGTERM', cleanup);
+      child.once('exit', resolve);
+    });
+    await pruneAndRefreshRegistry();
+    return { __silent: true };
+  }
   return { ok: true, reused: false, opened, instance: record };
 }
 
@@ -417,6 +433,7 @@ async function cmdApply(flags) {
 
   return {
     ok: true,
+    mode: target ? 'live' : 'file-only',
     project: target?.project || flags.project || null,
     port: target?.port || null,
     url: target?.url || null,
@@ -442,13 +459,25 @@ async function cmdSummary(flags) {
     doc = JSON.parse(fs.readFileSync(docFlag, 'utf8'));
     meta = { project: path.basename(docFlag) };
   } else {
-    const target = await resolveTarget(flags);
-    const res = await httpRequest('GET', `http://127.0.0.1:${target.port}/api/doc`);
-    if (res.status !== 200 || !res.json?.ok) {
-      throw new Error(`Summary read failed: ${res.text}`);
+    let target = null;
+    try {
+      target = await resolveTarget(flags);
+    } catch (err) {
+      if (docFlag && fs.existsSync(docFlag)) {
+        doc = JSON.parse(fs.readFileSync(docFlag, 'utf8'));
+        meta = { project: flags.project || path.basename(docFlag), mode: 'file-only' };
+      } else {
+        throw err;
+      }
     }
-    doc = res.json.document;
-    meta = { project: target.project, port: target.port };
+    if (target) {
+      const res = await httpRequest('GET', `http://127.0.0.1:${target.port}/api/doc`);
+      if (res.status !== 200 || !res.json?.ok) {
+        throw new Error(`Summary read failed: ${res.text}`);
+      }
+      doc = res.json.document;
+      meta = { project: target.project, port: target.port };
+    }
   }
 
   const format = String(flags.format || 'text').toLowerCase();
@@ -593,6 +622,9 @@ async function main() {
       };
   }
 
+  if (result && typeof result === 'object' && result.__silent) {
+    return;
+  }
   if (result && typeof result === 'object' && '__rawText' in result) {
     console.log(result.__rawText);
   } else {
